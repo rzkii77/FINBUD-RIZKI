@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Pemantau Uangku - Pengeluaran & Target Tabungan</title>
+    <!-- Tailwind CSS + Font Awesome + Google Fonts -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        .progress-bar {
+            transition: width 0.3s ease;
+        }
+        .card-hover {
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 20px -10px rgba(0, 0, 0, 0.1);
+        }
+        input:focus, select:focus, button:focus {
+            outline: none;
+            ring: 2px solid #3b82f6;
+        }
+        /* custom scrollbar for table */
+        .overflow-x-auto::-webkit-scrollbar {
+            height: 6px;
+        }
+        .overflow-x-auto::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 8px;
+        }
+        .overflow-x-auto::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-50 to-slate-100 min-h-screen">
+
+    <div class="container mx-auto px-4 py-6 max-w-6xl">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-slate-800 flex items-center justify-center gap-3">
+                <i class="fas fa-piggy-bank text-indigo-500"></i> 
+                Pemantau Uangku
+            </h1>
+            <p class="text-slate-500 mt-1">Catat pemasukan & pengeluaran, kejar target tabungan!</p>
+        </div>
+
+        <!-- Grid Ringkasan + Target (2 kolom di desktop) -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            <!-- Kartu Ringkasan Saldo -->
+            <div class="bg-white rounded-2xl shadow-md p-5 card-hover border border-slate-100">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-lg font-semibold text-slate-700"><i class="fas fa-chart-line text-indigo-400 mr-2"></i> Ringkasan Keuangan</h2>
+                    <i class="fas fa-wallet text-indigo-300 text-xl"></i>
+                </div>
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                        <span class="text-slate-500">💰 Saldo Saat Ini</span>
+                        <span id="totalBalance" class="text-2xl font-bold text-indigo-600">Rp0</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-500"><i class="fas fa-arrow-up text-green-500 mr-1"></i> Total Pemasukan</span>
+                        <span id="totalIncome" class="text-lg font-semibold text-green-600">Rp0</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-500"><i class="fas fa-arrow-down text-red-500 mr-1"></i> Total Pengeluaran</span>
+                        <span id="totalExpense" class="text-lg font-semibold text-red-500">Rp0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kartu Target Tabungan + Progress -->
+            <div class="bg-white rounded-2xl shadow-md p-5 card-hover border border-slate-100">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-lg font-semibold text-slate-700"><i class="fas fa-bullseye text-amber-500 mr-2"></i> Target Tabungan</h2>
+                    <i class="fas fa-flag-checkered text-amber-400 text-xl"></i>
+                </div>
+                <div class="mb-4">
+                    <div class="flex flex-wrap gap-2 items-end">
+                        <div class="flex-1">
+                            <label class="block text-xs text-slate-500 mb-1">Target (Rp)</label>
+                            <input type="number" id="targetInput" placeholder="Contoh: 10000000" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-300">
+                        </div>
+                        <button id="setTargetBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition"><i class="fas fa-save mr-1"></i> Set</button>
+                        <button id="resetTargetBtn" class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-3 py-2 rounded-lg text-sm transition"><i class="fas fa-undo-alt"></i></button>
+                    </div>
+                </div>
+                <div id="targetInfoArea">
+                    <!-- dynamic target display & progress bar -->
+                    <div class="bg-slate-50 rounded-xl p-3">
+                        <div class="flex justify-between text-sm mb-1">
+                            <span class="font-medium text-slate-600">🎯 Target:</span>
+                            <span id="targetValueDisplay" class="font-bold text-indigo-600">Rp0</span>
+                        </div>
+                        <div class="flex justify-between text-sm mb-1">
+                            <span class="font-medium text-slate-600">📊 Tabungan saat ini (saldo):</span>
+                            <span id="currentSavingsDisplay" class="font-semibold">Rp0</span>
+                        </div>
+                        <div class="mt-2 relative">
+                            <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+                                <div id="progressFill" class="progress-bar bg-gradient-to-r from-green-400 to-emerald-500 h-3 rounded-full" style="width: 0%"></div>
+                            </div>
+                            <p id="progressMessage" class="text-xs text-slate-500 mt-2 text-center"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Form Tambah Transaksi -->
+        <div class="bg-white rounded-2xl shadow-md p-5 mb-6 border border-slate-100">
+            <h2 class="text-lg font-semibold text-slate-700 mb-3"><i class="fas fa-plus-circle text-emerald-500 mr-2"></i> Tambah Transaksi</h2>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Deskripsi</label>
+                    <input type="text" id="descInput" placeholder="Contoh: Gaji, Makan, Bensin" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Nominal (Rp)</label>
+                    <input type="number" id="amountInput" placeholder="0" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Tipe</label>
+                    <select id="typeInput" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                        <option value="pemasukan">💵 Pemasukan</option>
+                        <option value="pengeluaran">💸 Pengeluaran</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Tanggal</label>
+                    <input type="date" id="dateInput" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                </div>
+                <div class="md:col-span-1 flex">
+                    <button id="addTransactionBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white w-full py-2 rounded-lg font-medium transition flex items-center justify-center gap-2"><i class="fas fa-plus"></i> Tambah</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Daftar Transaksi + Aksi -->
+        <div class="bg-white rounded-2xl shadow-md p-5 border border-slate-100">
+            <div class="flex flex-wrap justify-between items-center mb-4 gap-2">
+                <h2 class="text-lg font-semibold text-slate-700"><i class="fas fa-list-ul text-slate-500 mr-2"></i> Riwayat Transaksi</h2>
+                <div class="flex gap-2">
+                    <button id="addSampleBtn" class="bg-sky-100 hover:bg-sky-200 text-sky-700 px-3 py-1.5 rounded-lg text-sm font-medium transition"><i class="fas fa-flask mr-1"></i> Contoh Data</button>
+                    <button id="deleteAllBtn" class="bg-red-50 hover:bg-red-100 text-red-600 px-3 py-1.5 rounded-lg text-sm font-medium transition"><i class="fas fa-trash-alt mr-1"></i> Hapus Semua</button>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-200">
+                    <thead class="bg-slate-50 text-slate-600 text-xs uppercase">
+                        <tr>
+                            <th class="px-4 py-3 text-left">Tanggal</th>
+                            <th class="px-4 py-3 text-left">Deskripsi</th>
+                            <th class="px-4 py-3 text-right">Nominal</th>
+                            <th class="px-4 py-3 text-center">Tipe</th>
+                            <th class="px-4 py-3 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="transactionTableBody" class="divide-y divide-slate-100 text-sm">
+                        <tr>
+                            <td colspan="5" class="text-center py-8 text-slate-400">Belum ada transaksi. Tambahkan sekarang!</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Footer tiny -->
+        <div class="text-center text-xs text-slate-400 mt-8">
+            <i class="fas fa-database mr-1"></i> Data tersimpan di perangkat Anda (localStorage)
+        </div>
+    </div>
+
+    <script>
+        // ---------- STORAGE KEYS ----------
+        const STORAGE_TRANSACTIONS = "money_tracker_transactions";
+        const STORAGE_TARGET = "savings_target";
+
+        // ---------- GLOBAL DATA ----------
+        let transactions = [];       // array of { id, deskripsi, nominal, tipe, tanggal }
+        let savingsTarget = 0;       // nominal target tabungan
+
+        // ---------- DOM Elements ----------
+        const balanceEl = document.getElementById("totalBalance");
+        const totalIncomeEl = document.getElementById("totalIncome");
+        const totalExpenseEl = document.getElementById("totalExpense");
+        const transactionBody = document.getElementById("transactionTableBody");
+        const targetInput = document.getElementById("targetInput");
+        const setTargetBtn = document.getElementById("setTargetBtn");
+        const resetTargetBtn = document.getElementById("resetTargetBtn");
+        const targetValueDisplay = document.getElementById("targetValueDisplay");
+        const currentSavingsDisplay = document.getElementById("currentSavingsDisplay");
+        const progressFill = document.getElementById("progressFill");
+        const progressMessage = document.getElementById("progressMessage");
+        
+        // Form elements
+        const descInput = document.getElementById("descInput");
+        const amountInput = document.getElementById("amountInput");
+        const typeInput = document.getElementById("typeInput");
+        const dateInput = document.getElementById("dateInput");
+        const addBtn = document.getElementById("addTransactionBtn");
+        const deleteAllBtn = document.getElementById("deleteAllBtn");
+        const addSampleBtn = document.getElementById("addSampleBtn");
+
+        // ---------- Helper: Format Rupiah ----------
+        function formatRupiah(amount) {
+            return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(amount);
+        }
+
+        // ---------- Hitung total pemasukan, pengeluaran, saldo ----------
+        function calculateTotals() {
+            let totalIncome = 0;
+            let totalExpense = 0;
+            transactions.forEach(tr => {
+                if (tr.tipe === "pemasukan") {
+                    totalIncome += tr.nominal;
+                } else {
+                    totalExpense += tr.nominal;
+                }
+            });
+            const balance = totalIncome - totalExpense;
+            return { totalIncome, totalExpense, balance };
+        }
+
+        // ---------- Update Ringkasan (Saldo, Total In/Out) ----------
+        function updateSummary() {
+            const { totalIncome, totalExpense, balance } = calculateTotals();
+            totalIncomeEl.innerText = formatRupiah(totalIncome);
+            totalExpenseEl.innerText = formatRupiah(totalExpense);
+            balanceEl.innerText = formatRupiah(balance);
+            return balance;
+        }
+
+        // ---------- Update Tampilan Target & Progress Bar ----------
+        function updateTargetUI() {
+            const { balance } = calculateTotals();
+            const currentBalance = balance;
+            // Tampilkan nilai target di display
+            if (savingsTarget > 0) {
+                targetValueDisplay.innerText = formatRupiah(savingsTarget);
+            } else {
+                targetValueDisplay.innerText = "Belum diset";
+            }
+            currentSavingsDisplay.innerText = formatRupiah(currentBalance);
+            
+            // Update progress bar & pesan
+            if (savingsTarget > 0) {
+                let percent = (currentBalance / savingsTarget) * 100;
+                if (percent < 0) percent = 0;
+                if (percent > 100) percent = 100;
+                progressFill.style.width = `${percent}%`;
+                
+                const remaining = savingsTarget - currentBalance;
+                if (currentBalance >= savingsTarget) {
+                    progressMessage.innerHTML = `<span class="text-green-600 font-medium"><i class="fas fa-trophy"></i> Selamat! Target tabungan tercapai! 🎉</span>`;
+                } else if (remaining > 0) {
+                    progressMessage.innerHTML = `Kekurangan: <strong>${formatRupiah(remaining)}</strong> lagi untuk mencapai target.`;
+                } else {
+                    progressMessage.innerHTML = `Saldo negatif, segera atur keuangan!`;
+                }
+            } else {
+                progressFill.style.width = "0%";
+                progressMessage.innerHTML = `✨ Atur target tabungan dengan klik "Set" di atas.`;
+            }
+        }
+
+        // ---------- Render daftar transaksi ke tabel ----------
+        function renderTransactions() {
+            if (!transactionBody) return;
+            if (transactions.length === 0) {
+                transactionBody.innerHTML = `<tr><td colspan="5" class="text-center py-8 text-slate-400"><i class="fas fa-receipt"></i> Belum ada transaksi. Tambahkan sekarang!</td></tr>`;
+                return;
+            }
+            
+            // Urutkan berdasarkan tanggal terbaru (descending)
+            const sorted = [...transactions].sort((a, b) => new Date(b.tanggal) - new Date(a.tanggal));
+            
+            let html = "";
+            sorted.forEach(tr => {
+                const formattedAmount = formatRupiah(tr.nominal);
+                const isIncome = tr.tipe === "pemasukan";
+                const amountClass = isIncome ? "text-green-600 font-semibold" : "text-red-500 font-semibold";
+                const sign = isIncome ? "+ " : "- ";
+                const badgeClass = isIncome ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700";
+                const badgeIcon = isIncome ? "<i class='fas fa-arrow-up mr-1'></i>" : "<i class='fas fa-arrow-down mr-1'></i>";
+                
+                html += `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-4 py-3 whitespace-nowrap">${formatTanggal(tr.tanggal)}</td>
+                        <td class="px-4 py-3 font-medium text-slate-700">${escapeHtml(tr.deskripsi)}</td>
+                        <td class="px-4 py-3 text-right ${amountClass}">${sign}${formattedAmount}</td>
+                        <td class="px-4 py-3 text-center">
+                            <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs ${badgeClass}">${badgeIcon} ${tr.tipe === "pemasukan" ? "Pemasukan" : "Pengeluaran"}</span>
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            <button class="delete-transaction text-red-400 hover:text-red-700 transition text-lg" data-id="${tr.id}">
+                                <i class="fas fa-trash-can"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+            transactionBody.innerHTML = html;
+        }
+        
+        // Helper format tanggal (YYYY-MM-DD ke DD/MM/YYYY)
+        function formatTanggal(dateStr) {
+            if (!dateStr) return "-";
+            const parts = dateStr.split("-");
+            if (parts.length === 3) {
+                return `${parts[2]}/${parts[1]}/${parts[0]}`;
+            }
+            return dateStr;
+        }
+        
+        // Simple escape HTML untuk mencegah XSS
+        function escapeHtml(str) {
+            if (!str) return "";
+            return str.replace(/[&<>]/g, function(m) {
+                if (m === '&') return '&amp;';
+                if (m === '<') return '&lt;';
+                if (m === '>') return '&gt;';
+                return m;
+            }).replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, function(c) {
+                return c;
+            });
+        }
+
+        // ---------- Simpan ke localStorage ----------
+        function saveTransactions() {
+            localStorage.setItem(STORAGE_TRANSACTIONS, JSON.stringify(transactions));
+        }
+        
+        function saveTarget() {
+            localStorage.setItem(STORAGE_TARGET, savingsTarget.toString());
+        }
+        
+        function loadData() {
+            // Load transaksi
+            const storedTransactions = localStorage.getItem(STORAGE_TRANSACTIONS);
+            if (storedTransactions) {
+                try {
+                    transactions = JSON.parse(storedTransactions);
+                    if (!Array.isArray(transactions)) transactions = [];
+                } catch(e) { transactions = []; }
+            } else {
+                transactions = [];
+            }
+            
+            // Load target
+            const storedTarget = localStorage.getItem(STORAGE_TARGET);
+            if (storedTarget && !isNaN(parseFloat(storedTarget))) {
+                savingsTarget = parseFloat(storedTarget);
+                if (savingsTarget < 0) savingsTarget = 0;
+            } else {
+                savingsTarget = 0;
+            }
+            // tampilkan di input target
+            targetInput.value = savingsTarget > 0 ? savingsTarget : "";
+        }
+        
+        // ---------- Refresh Semua UI (setelah data berubah) ----------
+        function refreshAll() {
+            updateSummary();      // update ringkasan + dapat balance (tapi internal)
+            updateTargetUI();     // update target & progress
+            renderTransactions(); // render tabel transaksi
+        }
+        
+        // ---------- CRUD Transaksi ----------
+        function addTransaction(deskripsi, nominal, tipe, tanggal) {
+            if (!deskripsi || deskripsi.trim() === "") {
+                alert("Deskripsi tidak boleh kosong!");
+                return false;
+            }
+            if (isNaN(nominal) || nominal <= 0) {
+                alert("Nominal harus lebih besar dari 0!");
+                return false;
+            }
+            if (!tanggal) {
+                tanggal = new Date().toISOString().slice(0,10);
+            }
+            const newTransaction = {
+                id: Date.now() + Math.floor(Math.random() * 10000),
+                deskripsi: deskripsi.trim(),
+                nominal: parseFloat(nominal),
+                tipe: tipe,
+                tanggal: tanggal
+            };
+            transactions.push(newTransaction);
+            saveTransactions();
+            refreshAll();
+            return true;
+        }
+        
+        function deleteTransactionById(id) {
+            transactions = transactions.filter(tr => tr.id !== id);
+            saveTransactions();
+            refreshAll();
+        }
+        
+        function deleteAllTransactions() {
+            if (transactions.length === 0) return;
+            const confirmDelete = confirm("Hapus SEMUA transaksi? Tindakan ini tidak dapat dibatalkan.");
+            if (confirmDelete) {
+                transactions = [];
+                saveTransactions();
+                refreshAll();
+            }
+        }
+        
+        // contoh data untuk demo
+        function addSampleTransactions() {
+            const samples = [
+                { deskripsi: "Gaji Bulanan", nominal: 5500000, tipe: "pemasukan", tanggal: getDateOffset(0) },
+                { deskripsi: "Makan di luar", nominal: 75000, tipe: "pengeluaran", tanggal: getDateOffset(-1) },
+                { deskripsi: "Transportasi", nominal: 150000, tipe: "pengeluaran", tanggal: getDateOffset(-2) },
+                { deskripsi: "Freelance Project", nominal: 800000, tipe: "pemasukan", tanggal: getDateOffset(-3) },
+                { deskripsi: "Belanja Bulanan", nominal: 450000, tipe: "pengeluaran", tanggal: getDateOffset(-4) },
+                { deskripsi: "Olahraga", nominal: 200000, tipe: "pengeluaran", tanggal: getDateOffset(-5) }
+            ];
+            let added = 0;
+            for (let sample of samples) {
+                // Cek duplikat sederhana (tidak masalah jika ada double id)
+                transactions.push({
+                    id: Date.now() + added + Math.random() * 1000,
+                    deskripsi: sample.deskripsi,
+                    nominal: sample.nominal,
+                    tipe: sample.tipe,
+                    tanggal: sample.tanggal
+                });
+                added++;
+            }
+            saveTransactions();
+            refreshAll();
+            alert(`✅ ${added} transaksi contoh berhasil ditambahkan!`);
+        }
+        
+        function getDateOffset(daysAgo) {
+            const date = new Date();
+            date.setDate(date.getDate() + daysAgo);
+            return date.toISOString().slice(0,10);
+        }
+        
+        // ---------- Target Management ----------
+        function setTarget(value) {
+            let targetVal = parseFloat(value);
+            if (isNaN(targetVal) || targetVal <= 0) {
+                alert("Target tabungan harus berupa angka positif lebih dari 0!");
+                return false;
+            }
+            savingsTarget = targetVal;
+            saveTarget();
+            targetInput.value = savingsTarget;
+            refreshAll();
+            return true;
+        }
+        
+        function resetTarget() {
+            savingsTarget = 0;
+            saveTarget();
+            targetInput.value = "";
+            refreshAll();
+        }
+        
+        // ---------- Event delegation untuk tombol hapus (karena tabel di render ulang) ----------
+        function setupDeleteDelegation() {
+            // Event listener pada tbody (delegation)
+            transactionBody.addEventListener("click", (e) => {
+                const deleteBtn = e.target.closest(".delete-transaction");
+                if (deleteBtn) {
+                    const idAttr = deleteBtn.getAttribute("data-id");
+                    if (idAttr) {
+                        const id = parseInt(idAttr);
+                        if (confirm("Hapus transaksi ini?")) {
+                            deleteTransactionById(id);
+                        }
+                    }
+                }
+            });
+        }
+        
+        // ---------- Inisialisasi dan Event Binding ----------
+        function init() {
+            loadData();
+            refreshAll();
+            setupDeleteDelegation();
+            
+            // Set today's date di input tanggal
+            const today = new Date().toISOString().slice(0,10);
+            if (dateInput) dateInput.value = today;
+            
+            // Tombol tambah transaksi
+            addBtn.addEventListener("click", () => {
+                const deskripsi = descInput.value.trim();
+                const nominal = parseFloat(amountInput.value);
+                const tipe = typeInput.value;
+                const tanggal = dateInput.value || today;
+                if (addTransaction(deskripsi, nominal, tipe, tanggal)) {
+                    // reset form
+                    descInput.value = "";
+                    amountInput.value = "";
+                    typeInput.value = "pemasukan";
+                    dateInput.value = today;
+                    descInput.focus();
+                }
+            });
+            
+            // Set target
+            setTargetBtn.addEventListener("click", () => {
+                const targetVal = targetInput.value;
+                setTarget(targetVal);
+            });
+            
+            // Reset target
+            resetTargetBtn.addEventListener("click", () => {
+                resetTarget();
+            });
+            
+            // Hapus semua transaksi
+            deleteAllBtn.addEventListener("click", () => {
+                deleteAllTransactions();
+            });
+            
+            // Contoh data
+            addSampleBtn.addEventListener("click", () => {
+                addSampleTransactions();
+            });
+            
+            // Keyboard support: Enter pada form tambah
+            const inputs = [descInput, amountInput, dateInput];
+            inputs.forEach(inp => {
+                if (inp) inp.addEventListener("keypress", (e) => {
+                    if (e.key === "Enter") {
+                        e.preventDefault();
+                        addBtn.click();
+                    }
+                });
+            });
+        }
+        
+        // jalankan init setelah DOM ready
+        document.addEventListener("DOMContentLoaded", init);
+    </script>
+</body>
+</html>
